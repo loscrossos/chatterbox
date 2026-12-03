@@ -165,14 +165,23 @@ class ChineseCangjieConverter:
         self._init_segmenter()
     
     def _load_cangjie_mapping(self, model_dir=None):
-        """Load Cangjie mapping from HuggingFace model repository."""        
+        """Load Cangjie mapping strictly from local offline checkpoint directory."""
         try:
-            cangjie_file = hf_hub_download(
-                repo_id=REPO_ID,
-                filename="Cangjie5_TC.json",
-                cache_dir=model_dir
-            )
-            
+            cangjie_file = None
+            if model_dir:
+                cand = Path(model_dir) / "Cangjie5_TC.json"
+                if cand.is_file():
+                    cangjie_file = cand
+            if cangjie_file is None:
+                from chatterbox.hf_utils import resolve_local_model_dir
+
+                local_dir = resolve_local_model_dir(
+                    variant="chatterbox-multilingual",
+                    model_dir=model_dir,
+                    required_file="Cangjie5_TC.json",
+                )
+                cangjie_file = local_dir / "Cangjie5_TC.json"
+
             with open(cangjie_file, "r", encoding="utf-8") as fp:
                 data = json.load(fp)
             
@@ -185,7 +194,7 @@ class ChineseCangjieConverter:
                     self.cj2word[code].append(word)
                     
         except Exception as e:
-            logger.warning(f"Could not load Cangjie mapping: {e}")
+            logger.warning(f"Could not load local offline Cangjie mapping: {e}")
     
     def _init_segmenter(self):
         """Initialize pkuseg segmenter."""

@@ -229,6 +229,7 @@ class ChatterboxMultilingualTTS:
         cls,
         device: torch.device,
         t3_model: str | None = None,
+        model_dir=None,
     ) -> 'ChatterboxMultilingualTTS':
         # Check if MPS is available on macOS
         if device == "mps" and not torch.backends.mps.is_available():
@@ -238,15 +239,13 @@ class ChatterboxMultilingualTTS:
                 print("MPS not available because the current MacOS version is not 12.3+ and/or you do not have an MPS-enabled device on this machine.")
             device = "cpu"
 
+        from .hf_utils import resolve_local_model_dir
+
         t3_model = _resolve_multilingual_t3_model(t3_model)
-        ckpt_dir = Path(
-            snapshot_download(
-                repo_id=REPO_ID,
-                repo_type="model",
-                revision="main",
-                allow_patterns=["ve.pt", t3_model, "s3gen.pt", "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json"],
-                token=os.getenv("HF_TOKEN"),
-            )
+        ckpt_dir = resolve_local_model_dir(
+            variant="chatterbox-multilingual",
+            model_dir=model_dir,
+            required_file=t3_model,
         )
         return cls.from_local(ckpt_dir, device, t3_model=t3_model)
     

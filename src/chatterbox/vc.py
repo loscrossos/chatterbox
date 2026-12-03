@@ -59,7 +59,7 @@ class ChatterboxVC:
         return cls(s3gen, device, ref_dict=ref_dict)
 
     @classmethod
-    def from_pretrained(cls, device) -> 'ChatterboxVC':
+    def from_pretrained(cls, device, model_dir=None) -> 'ChatterboxVC':
         # Check if MPS is available on macOS
         if device == "mps" and not torch.backends.mps.is_available():
             if not torch.backends.mps.is_built():
@@ -67,11 +67,15 @@ class ChatterboxVC:
             else:
                 print("MPS not available because the current MacOS version is not 12.3+ and/or you do not have an MPS-enabled device on this machine.")
             device = "cpu"
-            
-        for fpath in ["s3gen.safetensors", "conds.pt"]:
-            local_path = hf_hub_download(repo_id=REPO_ID, filename=fpath)
 
-        return cls.from_local(Path(local_path).parent, device)
+        from .hf_utils import resolve_local_model_dir
+
+        local_dir = resolve_local_model_dir(
+            variant="chatterbox",
+            model_dir=model_dir,
+            required_file="s3gen.safetensors",
+        )
+        return cls.from_local(local_dir, device)
 
     def set_target_voice(self, wav_fpath):
         ## Load reference wav
