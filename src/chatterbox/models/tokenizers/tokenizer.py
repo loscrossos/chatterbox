@@ -161,8 +161,8 @@ class ChineseCangjieConverter:
         self.word2cj = {}
         self.cj2word = {}
         self.segmenter = None
+        self._segmenter_tried = False
         self._load_cangjie_mapping(model_dir)
-        self._init_segmenter()
     
     def _load_cangjie_mapping(self, model_dir=None):
         """Load Cangjie mapping strictly from local offline checkpoint directory."""
@@ -197,11 +197,20 @@ class ChineseCangjieConverter:
             logger.warning(f"Could not load local offline Cangjie mapping: {e}")
     
     def _init_segmenter(self):
-        """Initialize pkuseg segmenter."""
+        """Lazily initialize pkuseg segmenter strictly from local cache (never downloads at runtime)."""
+        if self._segmenter_tried:
+            return
+        self._segmenter_tried = True
         try:
+            local_pkuseg = Path.home() / ".pkuseg"
+            has_local_model = local_pkuseg.is_dir() and any(local_pkuseg.iterdir())
+            if not has_local_model:
+                logger.info("Offline mode: local ~/.pkuseg cache not present; using character-level Chinese Cangjie encoding.")
+                self.segmenter = None
+                return
             from spacy_pkuseg import pkuseg
             self.segmenter = pkuseg()
-        except ImportError:
+        except Exception:
             logger.warning("pkuseg not available - Chinese segmentation will be skipped")
             self.segmenter = None
     
@@ -219,6 +228,7 @@ class ChineseCangjieConverter:
     
     def __call__(self, text):
         """Convert Chinese characters in text to Cangjie tokens."""
+        self._init_segmenter()
         output = []
         if self.segmenter is not None:
             segmented_words = self.segmenter.cut(text)
